@@ -104,7 +104,8 @@ details summary{cursor:pointer;font-weight:600;margin:4px 0}
           <div><label class="f" for="refDate">Ngày (reference_code)</label><input type="date" id="refDate"></div>
           <div><label class="f" for="refStart">Số bắt đầu</label><input type="number" id="refStart" value="1" min="1"></div>
         </div>
-        <label class="f" for="refText">Nội dung giữa</label><input type="text" id="refText" value="Data Import">
+        <label class="f" for="refText">Nội dung giữa</label><input type="text" id="refText" value="Importdata">
+        <p class="msg" id="refEx" style="margin-top:6px"></p>
         <label class="chk"><input type="checkbox" id="clearLegal" checked> Xoá thông tin giám hộ của VĐV từ 18 tuổi</label>
         <div class="btns"><button id="run" type="button">Xử lý dữ liệu</button></div>
       </section>
@@ -164,13 +165,16 @@ const EAST = ['han quoc','korea','south korea','trung quoc','china','nhat ban','
 const TYPO = ['gmai.com','gmial.com','gamil.com','gmail.con','gmail.co','gmal.com','yahoo.con','gmail.vn'];
 const EMAIL_RE = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$/;
 
+let rowsA = {};
+const sheetRowsA = sn => rowsA[sn] || (rowsA[sn] = XLSX.utils.sheet_to_json(wbA.Sheets[sn], {header: 1, raw: false, defval: ''}));
+const refMid = () => $('refText').value.trim().replace(/\s+/g, '') || 'Importdata';
 let wbA = null, wbB = null, nameB = 'du_lieu', DB = null, B = null, result = null, added = {};
 
 /* ---------- database ---------- */
 function buildDB(wb) {
   const db = {maps: {}, headers: new Map(), columns: [], sheets: wb.SheetNames};
   for (const sn of wb.SheetNames) {
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: false, defval: ''});
+    const rows = wb === wbA ? sheetRowsA(sn) : XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: false, defval: ''});
     if (sn === '_headers') { rows.slice(1).forEach(r => { if (!isEmpty(r[0]) && !isEmpty(r[1])) db.headers.set(nz(r[0]), String(r[1]).trim()); }); continue; }
     if (sn === '_columns') { const h = rows[0].map(nz), ix = n => h.indexOf(n); rows.slice(1).forEach(r => { if (!isEmpty(r[0])) db.columns.push({col: String(r[0]).trim(), def: ix('default') >= 0 ? String(r[ix('default')] ?? '').trim() : '', minor: ix('chi_vdv_duoi_18') >= 0 && nz(r[ix('chi_vdv_duoi_18')]) === 'x', free: ix('tu_do') >= 0 && nz(r[ix('tu_do')]) === 'x'}); }); continue; }
     if (sn === 'predict_time_race') { db.pred = parsePred(rows); continue; }
@@ -304,7 +308,7 @@ function run() {
   resolveHeaders();
   const today = (() => { const v = $('refDate').value; if (v) { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); } return new Date(); })();
   const ddmm = pad(today.getDate()) + pad(today.getMonth() + 1);
-  const start = Math.max(1, +$('refStart').value || 1), mid = $('refText').value.trim() || 'Data Import';
+  const start = Math.max(1, +$('refStart').value || 1), mid = refMid();
   const idSrc = $('idSrc').value || 'category_name_vi', clearLegal = $('clearLegal').checked;
   const checked = new Set([...document.querySelectorAll('#colList input:checked')].map(x => x.dataset.col));
   const srcCols = B.header.map((h, i) => ({id: B.keys[i] || `__${i}`, title: B.keys[i] || h, key: B.keys[i] || null, i}));
@@ -408,7 +412,7 @@ function run() {
       if (m && m.vals.has(nz(srcVal))) cell[k].v = m.vals.get(nz(srcVal));
       else { cell[k].c = 'o'; cell[k].v = ''; note(k, srcVal); }
     }
-    if (has('reference_code')) cell.reference_code.v = `${ddmm} - ${mid} - ${pad(start + ri, 3)}`;
+    if (has('reference_code')) cell.reference_code.v = `${ddmm}_${mid}_${pad(start + ri, 3)}`;
     out.push({cell, hoten, dob});
   });
   // trung nguoi
@@ -462,12 +466,27 @@ $('saveUnk').addEventListener('click', () => {
 
 /* ---------- xuat file ---------- */
 const FILL = {y: 'FFF27A', r: 'FFC7CE', o: 'FCD5B4'};
-const st = (c, bold) => ({font: {name: 'Arial', sz: 10, bold: !!bold}, ...(c ? {fill: {patternType: 'solid', fgColor: {rgb: FILL[c]}}} : {}), numFmt: '@'});
+const ST = {};
+const st = (c, bold) => ST[(c || '-') + (bold ? 'b' : '')] || (ST[(c || '-') + (bold ? 'b' : '')] = stNew(c, bold));
+const stNew = (c, bold) => ({font: {name: 'Arial', sz: 10, bold: !!bold}, ...(c ? {fill: {patternType: 'solid', fgColor: {rgb: FILL[c]}}} : {}), numFmt: '@'});
 function sheetFrom(aoa, styleFn) {
-  const ws = {}; let maxC = 0;
-  aoa.forEach((row, R) => { maxC = Math.max(maxC, row.length); row.forEach((v, C) => { if (v === null || v === undefined) return; ws[XLSX.utils.encode_cell({r: R, c: C})] = {v: String(v), t: 's', z: '@', s: styleFn(R, C)}; }); });
+  const ws = {}, wch = [];
+  const colName = [];
+  for (let R = 0; R < aoa.length; R++) {
+    const row = aoa[R], rn = R + 1;
+    for (let C = 0; C < row.length; C++) {
+      const v = row[C];
+      if (v === null || v === undefined) continue;
+      const sv = String(v);
+      const cn = colName[C] || (colName[C] = XLSX.utils.encode_col(C));
+      ws[cn + rn] = {v: sv, t: 's', z: '@', s: styleFn(R, C)};
+      const w = sv.length + 2;
+      if (!(wch[C] >= w)) wch[C] = w;
+    }
+  }
+  const maxC = wch.length;
   ws['!ref'] = XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: Math.max(aoa.length - 1, 0), c: Math.max(maxC - 1, 0)}});
-  ws['!cols'] = Array.from({length: maxC}, (_, C) => ({wch: Math.min(45, Math.max(8, ...aoa.map(r => String(r[C] ?? '').length + 2)))}));
+  ws['!cols'] = Array.from({length: maxC}, (_, C) => ({wch: Math.min(45, Math.max(8, wch[C] || 0))}));
   return ws;
 }
 function buildResult() {
@@ -494,7 +513,7 @@ function buildA() {
   for (const [k, list] of Object.entries(added)) extra[k] = list;
   const names = [...wbA.SheetNames, ...Object.keys(extra).filter(k => !wbA.SheetNames.includes(k))];
   for (const sn of names) {
-    let aoa = wbA.Sheets[sn] ? XLSX.utils.sheet_to_json(wbA.Sheets[sn], {header: 1, raw: false, defval: ''}) : [['value', 'key']];
+    let aoa = wbA.Sheets[sn] ? sheetRowsA(sn).map(r => r.slice()) : [['value', 'key']];
     if (extra[sn] && sn === 'predict_time_race') { if (aoa.length === 1 && aoa[0][0] === 'value') aoa = [['category', 'value', 'key', 'tu_phut', 'den_phut']]; extra[sn].forEach(([v, k]) => { const [c, ...rest] = String(v).split(' | '); aoa.push([c, rest.join(' | '), k, '', '']); }); }
     else if (extra[sn]) { const seen = new Set(aoa.map(r => nz(r[0]))); extra[sn].forEach(([v, k]) => { if (!seen.has(nz(v))) { aoa.push([v, k]); seen.add(nz(v)); } }); }
     XLSX.utils.book_append_sheet(wb, sheetFrom(aoa, R => ({font: {name: 'Arial', sz: 10, bold: R === 0, color: R === 0 && sn !== 'HUONG_DAN' ? {rgb: 'FFFFFF'} : undefined}, ...(R === 0 && sn !== 'HUONG_DAN' ? {fill: {patternType: 'solid', fgColor: {rgb: '1F4E79'}}} : {})})), sn);
@@ -517,14 +536,33 @@ $('dlB').addEventListener('click', e => result && save(buildResult(), `${nameB}_
 $('dlA').addEventListener('click', e => wbA && save(buildA(), 'Database_cap_nhat.xlsx', e.currentTarget));
 
 /* ---------- tai file ---------- */
-async function readFile(file) { return XLSX.read(await file.arrayBuffer(), {type: 'array', cellDates: false}); }
+/* Excel hay co "vung du lieu ao" (1 o dinh dang o dong 1.048.576) lam !ref phinh to: cat lai theo o co gia tri that */
+function trimSheet(ws) {
+  let R = -1, C = -1;
+  for (const k in ws) {
+    if (k.charCodeAt(0) === 33) continue;
+    const c = ws[k];
+    if (!c || c.v === undefined || c.v === null || c.v === '') continue;
+    const a = XLSX.utils.decode_cell(k);
+    if (a.r > R) R = a.r;
+    if (a.c > C) C = a.c;
+  }
+  ws['!ref'] = R < 0 ? 'A1' : XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: R, c: C}});
+}
+async function readFile(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), {type: 'array', cellDates: false, cellText: false, cellHTML: false, cellNF: false, cellStyles: false});
+  wb.SheetNames.forEach(sn => trimSheet(wb.Sheets[sn]));
+  return wb;
+}
+const tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 function msg(t, err) { $('loadMsg').textContent = t; $('loadMsg').className = 'msg' + (err ? ' err' : ''); }
 async function onA(file) {
-  try { wbA = await readFile(file); added = {}; DB = buildDB(wbA); $('nameA').textContent = file.name; $('dropA').classList.add('ok'); msg(`Database: ${Object.keys(DB.maps).length} sheet giá trị, ${DB.headers.size} tiêu đề, ${DB.columns.length} cột chuẩn.`); if (B) resolveHeaders(); else if (wbB) loadB(); }
+  try { msg(`Đang đọc ${file.name}…`); await tick(); wbA = await readFile(file); rowsA = {}; added = {}; DB = buildDB(wbA); $('nameA').textContent = file.name; $('dropA').classList.add('ok'); msg(`Database: ${Object.keys(DB.maps).length} sheet giá trị, ${DB.headers.size} tiêu đề, ${DB.columns.length} cột chuẩn.`); if (B) resolveHeaders(); else if (wbB) loadB(); }
   catch (e) { msg('Không đọc được file A: ' + e.message, true); }
 }
 async function onB(file) {
   try {
+    msg(`Đang đọc ${file.name}…`); await tick();
     wbB = await readFile(file); nameB = file.name.replace(/\.[^.]+$/, '');
     $('nameB').textContent = file.name; $('dropB').classList.add('ok');
     $('sheetB').innerHTML = wbB.SheetNames.map(s => `<option>${esc(s)}</option>`).join('');
@@ -540,11 +578,17 @@ for (const [id, fn] of [['A', onA], ['B', onB]]) {
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); e.dataTransfer.files[0] && fn(e.dataTransfer.files[0]); });
 }
 ['sheetB', 'hdrRow', 'skipRows'].forEach(id => $(id).addEventListener('change', () => { if (B) B.manual = {}; if (DB && wbB) loadB(); }));
-$('run').addEventListener('click', () => {
+$('run').addEventListener('click', async () => {
   if (!wbA || !wbB) { msg('Cần tải cả file A và file B.', true); return; }
-  try { run(); } catch (e) { msg('Lỗi khi xử lý: ' + e.message, true); console.error(e); }
+  const btn = $('run'); btn.disabled = true; btn.textContent = 'Đang xử lý…'; await tick();
+  const t0 = performance.now();
+  try { run(); msg(`Đã xử lý ${result.out.length} dòng trong ${((performance.now() - t0) / 1000).toFixed(1)} giây.`); }
+  catch (e) { msg('Lỗi khi xử lý: ' + e.message, true); console.error(e); }
+  btn.disabled = false; btn.textContent = 'Xử lý dữ liệu';
 });
-{ const t = new Date(); $('refDate').value = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; }
+const showRefEx = () => { const v = $('refDate').value; $('refEx').textContent = `Ví dụ: ${v ? v.slice(8, 10) + v.slice(5, 7) : 'DDMM'}_${refMid()}_${pad(Math.max(1, +$('refStart').value || 1), 3)}`; };
+['refDate', 'refStart', 'refText'].forEach(id => $(id).addEventListener('input', showRefEx));
+{ const t = new Date(); $('refDate').value = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; showRefEx(); }
 
 /* ---------- du lieu mau ---------- */
 $('demo').addEventListener('click', () => {
@@ -565,7 +609,7 @@ $('demo').addEventListener('click', () => {
     ['5km',1003,'Lê Gia Bảo','','','Nam','05/06/2015','','Mẹ','Lê Thu Hà'],
     ['21km',1004,'Phạm Quốc Huy','0901 222 333','huy.pham@yahoo.com','Nam','31/02/1992','B Rh(+)','Đồng đội','']
   ]), 'Sheet1');
-  wbA = A; wbB = Bk; added = {}; nameB = 'du_lieu_mau'; DB = buildDB(wbA); B = null;
+  wbA = A; rowsA = {}; wbB = Bk; added = {}; nameB = 'du_lieu_mau'; DB = buildDB(wbA); B = null;
   $('nameA').textContent = 'Database mẫu (ví dụ)'; $('nameB').textContent = 'Dữ liệu mẫu 4 VĐV (ví dụ)';
   $('dropA').classList.add('ok'); $('dropB').classList.add('ok');
   $('sheetB').innerHTML = '<option>Sheet1</option>';
