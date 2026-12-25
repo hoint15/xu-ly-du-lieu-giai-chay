@@ -80,6 +80,22 @@ details summary{cursor:pointer;font-weight:600;margin:4px 0}
 .banner small{display:block;font:400 14px/1.4 Inter,sans-serif;color:var(--ink);margin-top:4px}
 td.wrap{white-space:normal;overflow-wrap:anywhere;min-width:10em}
 #cmpMap td:first-child{width:auto}#cmpMap td:last-child select{min-width:7.5em}#cmpMapDet>summary{list-style-position:outside;margin-left:1em}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:14px}
+.charts .panel{margin:0;background:var(--bg)}
+.chh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.chh h3{font:650 15px/1.3 "Inter Tight",Inter,sans-serif;margin:4px 0 0}
+.chh .sub{font-size:12px;color:var(--mute)}
+.chb{position:relative;height:300px;margin-top:8px}
+.chb.tbl{height:auto;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.chb.tbl td.n,.chb.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chb.tbl tr.tot td{font-weight:650;border-top:2px solid var(--line)}
+.mini{min-height:32px;padding:4px 10px;font-size:13px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:32px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--tealbg);border:1px solid var(--teal);color:var(--ink);border-radius:16px;padding:2px 4px 2px 10px;font-size:13px}
+.chip button{min-height:24px;padding:0 6px;background:transparent;border:0;color:var(--teal);font-size:15px}
+.toolbar{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+@media(max-width:900px){.toolbar{grid-template-columns:1fr 1fr}}
+.toolbar .drop{margin:0}
 .tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 </style>
 
@@ -89,6 +105,7 @@ td.wrap{white-space:normal;overflow-wrap:anywhere;min-width:10em}
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tabBtnProc" aria-selected="true" aria-controls="tabProc">Xử lý dữ liệu</button>
     <button type="button" role="tab" id="tabBtnCmp" aria-selected="false" aria-controls="tabCmp">Đối chiếu sau import</button>
+    <button type="button" role="tab" id="tabBtnStat" aria-selected="false" aria-controls="tabStat">Thống kê</button>
   </div>
 
   <div id="tabProc" role="tabpanel">
@@ -227,9 +244,43 @@ td.wrap{white-space:normal;overflow-wrap:anywhere;min-width:10em}
         </details>
       </section>
   </div>
+  <div id="tabStat" role="tabpanel" hidden>
+  <p class="lead">Tải file danh sách VĐV (file hệ thống, file import hoặc file khách). Tool tự dựng các biểu đồ phù hợp với cột có trong file. Bấm vào một cột trên biểu đồ để lọc cả trang, thêm biểu đồ riêng ở cuối trang. Bố cục được nhớ cho các lần sau.</p>
+  <section class="panel">
+    <div class="toolbar">
+      <label class="drop" id="dropT"><input type="file" id="fileT" accept=".xlsx,.xls,.csv"><b>File dữ liệu</b><span id="nameT">Kéo thả hoặc bấm để chọn</span></label>
+      <div><label class="f" for="sheetT">Sheet</label><select id="sheetT"></select></div>
+      <div><label class="f" for="hdrT">Dòng tiêu đề</label><input type="number" id="hdrT" min="1" value="1"></div>
+      <div><label class="f" for="ageCuts">Mốc nhóm tuổi</label><input type="text" id="ageCuts" value="18,30,40,50,60"></div>
+      <div><label class="f" for="ageAt">Tính tuổi tại ngày</label><input type="date" id="ageAt"></div>
+    </div>
+    <p class="msg" id="stMsg">Có database (tải ở tab Xử lý dữ liệu hoặc Đối chiếu) thì các giá trị như "Nữ", "Female", "nu" được gộp chung một nhóm.</p>
+  </section>
+  <div id="stEmpty" class="empty panel">Chưa có dữ liệu. Tải file để bắt đầu.</div>
+  <div id="stOut" hidden>
+    <section class="panel">
+      <div class="chh"><div class="chips" id="stChips"></div>
+        <div class="btns" style="margin:0;flex:none"><button class="ghost mini" id="stReset" type="button">Bố cục mặc định</button><button class="mini" id="stXlsx" type="button">Xuất Excel</button></div></div>
+      <div class="msg" id="stDlMsg"></div>
+      <div class="stats" id="stKpi" style="margin:10px 0 0"></div>
+    </section>
+    <div class="charts" id="stCharts"></div>
+    <section class="panel" style="margin-top:14px">
+      <h2 style="margin-top:0">Thêm biểu đồ</h2>
+      <div class="toolbar" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <div><label class="f" for="bX">Thống kê theo</label><select id="bX"></select></div>
+        <div><label class="f" for="bBy">Chia theo</label><select id="bBy"></select></div>
+        <div><label class="f" for="bType">Kiểu</label><select id="bType"><option value="bar">Cột</option><option value="stack">Cột chồng</option><option value="hbar">Thanh ngang</option><option value="line">Đường (theo ngày)</option><option value="table">Bảng</option></select></div>
+        <div><label class="f" for="bTop">Hiện tối đa</label><input type="number" id="bTop" min="3" max="100" value="15"></div>
+        <div><button id="bAdd" type="button" style="width:100%">Thêm biểu đồ</button></div>
+      </div>
+    </section>
+  </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1087,9 +1138,334 @@ $('cmpRun').addEventListener('click', async () => {
   catch (e) { cmsg('Lỗi khi đối chiếu: ' + e.message, true); console.error(e); }
   btn.disabled = false; btn.textContent = 'Đối chiếu';
 });
-for (const [b, p] of [['tabBtnProc', 'tabProc'], ['tabBtnCmp', 'tabCmp']]) $(b).addEventListener('click', () => {
-  for (const [b2, p2] of [['tabBtnProc', 'tabProc'], ['tabBtnCmp', 'tabCmp']]) { $(b2).setAttribute('aria-selected', String(b2 === b)); $(p2).hidden = p2 !== p; }
+const TABS = [['tabBtnProc', 'tabProc'], ['tabBtnCmp', 'tabCmp'], ['tabBtnStat', 'tabStat']];
+for (const [b, p] of TABS) $(b).addEventListener('click', () => {
+  for (const [b2, p2] of TABS) { $(b2).setAttribute('aria-selected', String(b2 === b)); $(p2).hidden = p2 !== p; }
 });
+
+/* =====================================================================
+   THONG KE
+   ===================================================================== */
+/* vai tro cot: ten cot (da bo dau, chu thuong, bo ky tu) -> vai tro; key = sheet trong database */
+const ROLES = {
+  category: {label: 'Cự ly', key: 'category_name_vi', names: ['category', 'categorynamevi', 'culy', 'distance', 'culy']},
+  gender: {label: 'Giới tính', key: 'gender', names: ['gender', 'gioitinh', 'sex']},
+  tshirt: {label: 'Size áo', key: 'tshirt_size', names: ['tshirtsize', 'tshirt', 'size', 'sizeao'], starts: ['coao']},
+  nationality: {label: 'Quốc tịch', key: 'nationality', names: ['nationality', 'quoctich']},
+  country: {label: 'Quốc gia', key: 'country', names: ['country', 'quocgia']},
+  province: {label: 'Tỉnh/thành', key: 'province_living', names: ['province', 'provinceliving', 'tinhthanh', 'tinhthanhdangsong', 'tinhthanhpho']},
+  club: {label: 'Câu lạc bộ', key: 'club', names: ['club', 'clb'], starts: ['caulacbo']},
+  blood: {label: 'Nhóm máu', key: 'blood_type', names: ['bloodtype', 'nhommau']},
+  dob: {label: 'Ngày sinh', key: 'dob', names: ['dateofbirth', 'dob', 'ngaysinhddmmyyyy', 'birthday']},
+  created: {label: 'Ngày đăng ký', key: '', names: ['createdat', 'ngaydangky', 'registeredat', 'orderdate']}
+};
+const IDENT = /(^no$|^stt$|firstname|lastname|fullname|^ten$|^ho$|hovaten|hoten|phone|dienthoai|^sdt|email|idcard|cccd|passport|hochieu|madinhdanh|^id$|id$|code$|bib|nameonbib|pick|link|^ref|diachi|address|birthdayday|birthdaymonth|birthdayyear|ngaysinhdd$|thangsinh|namsinh|timeto|numberoftimes|^ma)/;
+const NAME_OK = /(ticketname|eventname|templatename|categoryname|formname)/;
+const PAL = {light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']};
+const OTHER = 'Khác', BLANK = '(trống)';
+const SIZE_ORDER = ['XXS', '2XS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
+const ST_KEY = 'tool_giai_chay_thong_ke_v1';
+const T = {slot: null, fields: [], filters: [], specs: null, charts: new Map(), view: {}};
+
+function roleOf(h, db) {
+  const x = hn(h);
+  for (const [r, d] of Object.entries(ROLES)) if (d.names.includes(x) || (d.starts || []).some(p => x.startsWith(p))) return r;
+  const k = db.headers.get(nz(h));
+  if (k) for (const [r, d] of Object.entries(ROLES)) if (d.key && d.key === k) return r;
+  return null;
+}
+function isIdent(h) { const x = hn(h); return !NAME_OK.test(x) && (IDENT.test(x) || (x.includes('name') && !x.includes('club'))); }
+function stDate() { const v = $('ageAt').value; if (v) { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); } return new Date(); }
+function ageCuts() { const c = $('ageCuts').value.split(/[,;\s]+/).map(Number).filter(n => n > 0 && n < 120).sort((a, b) => a - b); return [...new Set(c)]; }
+function ageGroup(a, cuts) {
+  if (a === null) return null;
+  if (!cuts.length) return String(a);
+  if (a < cuts[0]) return `Dưới ${cuts[0]}`;
+  for (let i = 0; i < cuts.length - 1; i++) if (a < cuts[i + 1]) return `${cuts[i]}–${cuts[i + 1] - 1}`;
+  return `${cuts[cuts.length - 1]}+`;
+}
+
+/* dung danh sach truong tu file: moi truong co mang gia tri da chuan hoa theo dong */
+function buildFields() {
+  const S = T.slot, db = curDB(), rows = S.rows, n = rows.length, fields = [];
+  const rev = new Map();   // nhan he thong -> key import (tu _system_labels)
+  for (const [k, iv, sv] of db.labelRows) { const m = rev.get(k.toLowerCase()) || new Map(); rev.set(k.toLowerCase(), m); m.set(nz(sv), iv); }
+  const usedRole = new Set();
+  S.header.forEach((h, j) => {
+    if (!h) return;
+    let role = roleOf(h, db); if (role && usedRole.has(role)) role = null;
+    if (role === 'dob' || role === 'created') { usedRole.add(role); fields.push({id: role, role, label: ROLES[role].label, col: h, j, kind: 'date'}); return; }
+    if (!role && isIdent(h)) return;
+    if (role) usedRole.add(role);
+    const key = role ? ROLES[role].key : (db.headers.get(nz(h)) || hn(h));
+    const m = db.maps[key], rv = rev.get(key), canon = new Map();
+    const vals = rows.map(r => {
+      let v = r.v[j]; if (isEmpty(v)) return null;
+      v = asText(v); const raw = v;
+      if (rv?.has(nz(v))) v = rv.get(nz(v));
+      if (m) v = m.vals.get(nz(v)) || m.keys.get(nz(v)) || v;
+      const c = canon.get(nz(v)); if (c) return c; canon.set(nz(v), raw); return raw;
+    });
+    const distinct = canon.size;
+    fields.push({id: role || 'c:' + hn(h), role, label: role ? `${ROLES[role].label}` : h, col: h, j, kind: 'cat', vals, distinct});
+  });
+  // truong suy ra
+  const dobF = fields.find(f => f.role === 'dob'), crF = fields.find(f => f.role === 'created');
+  if (dobF) {
+    const at = stDate(), cuts = ageCuts();
+    const ages = rows.map(r => { const d = parseDate(r.v[dobF.j]); return d && d !== 'bad' ? ageOf(d, at) : null; });
+    T.ages = ages;
+    fields.unshift({id: 'ageGroup', role: 'ageGroup', label: 'Nhóm tuổi', col: dobF.col, kind: 'cat', vals: ages.map(a => ageGroup(a, cuts)), order: 'age'});
+  } else T.ages = null;
+  if (crF) {
+    const days = rows.map(r => { const d = parseDate(r.v[crF.j]); return d && d !== 'bad' ? iso(d) : null; });
+    fields.unshift({id: 'regDay', role: 'regDay', label: 'Ngày đăng ký', col: crF.col, kind: 'cat', vals: days, order: 'time'});
+  }
+  T.fields = fields.filter(f => f.kind === 'cat');
+  T.n = n;
+}
+const fieldBy = id => T.fields.find(f => f.id === id);
+function sortKeys(f, keys, totals) {
+  const natural = (a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0) || a.localeCompare(b, 'vi');
+  if (f.order === 'time') return keys.sort();
+  if (f.order === 'age') { const lo = k => k.startsWith('Dưới') ? -1 : parseFloat(k) || 0; return keys.sort((a, b) => lo(a) - lo(b)); }
+  if (f.role === 'tshirt' && keys.some(k => SIZE_ORDER.includes(k.toUpperCase()))) { const o = k => { const i = SIZE_ORDER.indexOf(k.toUpperCase()); return i < 0 ? 99 : i; }; return keys.sort((a, b) => o(a) - o(b) || a.localeCompare(b)); }
+  if (f.role === 'category' && keys.every(k => /\d/.test(k))) return keys.sort(natural);
+  return keys.sort((a, b) => totals.get(b) - totals.get(a) || a.localeCompare(b, 'vi'));
+}
+function activeRows() {
+  const idx = [];
+  const fs = T.filters.map(x => ({f: fieldBy(x.fid), val: x.val})).filter(x => x.f);
+  for (let i = 0; i < T.n; i++) if (fs.every(({f, val}) => (f.vals[i] ?? BLANK) === val)) idx.push(i);
+  return idx;
+}
+/* gom so lieu cho 1 bieu do: hang (x) x cot (by) */
+function aggregate(spec, idx) {
+  const fx = fieldBy(spec.x), fb = spec.by ? fieldBy(spec.by) : null;
+  const tx = new Map(), cell = new Map();
+  for (const i of idx) {
+    const x = fx.vals[i] ?? BLANK, b = fb ? (fb.vals[i] ?? BLANK) : '';
+    tx.set(x, (tx.get(x) || 0) + 1);
+    const k = x + '\u0001' + b; cell.set(k, (cell.get(k) || 0) + 1);
+  }
+  let xs = sortKeys(fx, [...tx.keys()].filter(k => k !== BLANK), tx);
+  const top = spec.type === 'line' ? Infinity : Math.max(3, spec.top || 15);
+  let fold = [];
+  if (xs.length > top && fx.order !== 'time' && fx.order !== 'age') {
+    const byCount = [...xs].sort((a, b) => tx.get(b) - tx.get(a));
+    fold = byCount.slice(top - 1); const keep = new Set(byCount.slice(0, top - 1)); xs = xs.filter(k => keep.has(k));
+  }
+  if (fold.length) xs.push(OTHER);
+  if (tx.has(BLANK) && spec.withBlank) xs.push(BLANK);
+  if (fx.order === 'time' && xs.length > 1) {
+    const full = [], d = new Date(xs[0] + 'T00:00:00'), end = new Date(xs[xs.length - 1] + 'T00:00:00');
+    while (d <= end && full.length < 2000) { full.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); d.setDate(d.getDate() + 1); }
+    xs = full;
+  }
+  // nhom chia theo: thu tu va mau co dinh theo toan bo file (khong theo du lieu da loc)
+  let series = [''];
+  if (fb) {
+    const all = new Map(); fb.vals.forEach(v => all.set(v ?? BLANK, (all.get(v ?? BLANK) || 0) + 1));
+    let ks = sortKeys(fb, [...all.keys()].filter(k => k !== BLANK), all);
+    if (ks.length > 7) ks = [...ks.slice(0, 7), OTHER];
+    if (all.has(BLANK)) ks.push(BLANK);
+    series = ks;
+  }
+  const sset = new Set(series), foldSet = new Set(fold);
+  const data = series.map(() => xs.map(() => 0));
+  for (const [k, n] of cell) {
+    let [x, b] = k.split('\u0001');
+    if (foldSet.has(x)) x = OTHER;
+    if (fb && !sset.has(b)) b = OTHER;
+    const xi = xs.indexOf(x), si = fb ? series.indexOf(b) : 0;
+    if (xi >= 0 && si >= 0) data[si][xi] += n;
+  }
+  return {fx, fb, xs, series, data, folded: fold.length, blank: tx.get(BLANK) || 0};
+}
+
+/* ---------- ve ---------- */
+function cssVar(n) { const el = document.createElement('span'); el.style.color = `var(${n})`; document.body.appendChild(el); const c = getComputedStyle(el).color; el.remove(); return c; }
+function isDark() { const m = cssVar('--bg').match(/\d+(\.\d+)?/g) || [255, 255, 255]; return (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000 < 128; }
+function defaultSpecs() {
+  const has = id => !!fieldBy(id), out = [];
+  const add = (x, o) => has(x) && (!o.by || has(o.by)) && out.push({id: 's' + Math.random().toString(36).slice(2, 8), x, ...o});
+  add('category', {by: has('gender') ? 'gender' : '', type: has('gender') ? 'stack' : 'bar', title: 'VĐV theo cự ly'});
+  add('ageGroup', {by: has('gender') ? 'gender' : '', type: has('gender') ? 'stack' : 'bar', title: 'Nhóm tuổi'});
+  add('tshirt', {by: has('category') ? 'category' : '', type: 'table', title: 'Size áo (đặt áo)'});
+  add('regDay', {by: '', type: 'line', title: 'Đăng ký theo ngày'});
+  add('nationality', {by: '', type: 'hbar', top: 10, title: 'Top quốc tịch'});
+  add('province', {by: '', type: 'hbar', top: 10, title: 'Top tỉnh/thành'});
+  add('club', {by: '', type: 'hbar', top: 10, title: 'Top câu lạc bộ'});
+  add('blood', {by: '', type: 'bar', title: 'Nhóm máu'});
+  return out;
+}
+function loadLayout() { try { const j = JSON.parse(localStorage.getItem(ST_KEY) || 'null'); if (j?.ageCuts) $('ageCuts').value = j.ageCuts; return j?.specs || null; } catch { return null; } }
+function saveLayout() { try { localStorage.setItem(ST_KEY, JSON.stringify({specs: T.specs, ageCuts: $('ageCuts').value})); } catch {} }
+
+function renderStats() {
+  if (!T.slot) return;
+  for (const c of T.charts.values()) c.destroy(); T.charts.clear();
+  const idx = activeRows();
+  $('stEmpty').hidden = true; $('stOut').hidden = false;
+  // bo loc
+  $('stChips').innerHTML = T.filters.length
+    ? '<span class="sub" style="color:var(--mute);font-size:13px">Đang lọc:</span>' + T.filters.map((x, i) => `<span class="chip">${esc(fieldBy(x.fid)?.label || x.fid)}: <b>${esc(x.val)}</b><button type="button" data-rm="${i}" aria-label="Bỏ lọc ${esc(x.val)}">×</button></span>`).join('') + '<button class="ghost mini" type="button" data-rm="all">Bỏ lọc</button>'
+    : '<span style="color:var(--mute);font-size:13px">Bấm vào cột trên biểu đồ để lọc cả trang.</span>';
+  // so tong quan
+  const kp = [[idx.length.toLocaleString('vi-VN'), T.filters.length ? `VĐV (trên ${T.n.toLocaleString('vi-VN')})` : 'VĐV']];
+  const cat = fieldBy('category');
+  if (cat) { const c = new Map(); idx.forEach(i => { const v = cat.vals[i] ?? BLANK; c.set(v, (c.get(v) || 0) + 1); }); sortKeys(cat, [...c.keys()], c).slice(0, 6).forEach(k => kp.push([c.get(k).toLocaleString('vi-VN'), k])); }
+  const g = fieldBy('gender');
+  if (g && idx.length) { const fem = idx.filter(i => /^(nữ|nu|female|f)\b/i.test(noAcc(g.vals[i] || '').trim()) || /female/i.test(g.vals[i] || '')).length; kp.push([Math.round(fem * 100 / idx.length) + '%', 'nữ']); }
+  if (T.ages) { const a = idx.map(i => T.ages[i]).filter(x => x !== null); if (a.length) { kp.push([(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1), 'tuổi trung bình']); kp.push([a.filter(x => x < 18).length, 'VĐV dưới 18']); } }
+  $('stKpi').innerHTML = kp.map(([n, l]) => `<div class="stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('');
+  // bieu do
+  const wrap = $('stCharts'); wrap.innerHTML = '';
+  const dark = isDark(), pal = dark ? PAL.dark : PAL.light, ink = cssVar('--ink'), mute = cssVar('--mute'), line = cssVar('--line'), bg = cssVar('--bg');
+  const missing = [];
+  for (const sp of T.specs) {
+    if (!fieldBy(sp.x) || (sp.by && !fieldBy(sp.by))) { missing.push(sp.title || sp.x); continue; }
+    const A = aggregate({...sp, withBlank: sp.type === 'table' || T.view[sp.id] === 'table'}, idx), card = document.createElement('section');
+    card.className = 'panel';
+    const asTable = sp.type === 'table' || T.view[sp.id] === 'table';
+    const sub = `${A.fx.label}${A.fb ? ' × ' + A.fb.label : ''}${A.folded ? ` · ${A.folded} giá trị nhỏ gộp vào "Khác"` : ''}${A.blank ? ` · ${A.blank} VĐV để trống` : ''}`;
+    card.innerHTML = `<div class="chh"><div><h3>${esc(sp.title || sub)}</h3><div class="sub">${esc(sub)}</div></div><div class="btns" style="margin:0;flex:none">${sp.type !== 'table' ? `<button class="ghost mini" type="button" data-view="${sp.id}">${asTable ? 'Biểu đồ' : 'Bảng'}</button>` : ''}<button class="ghost mini" type="button" data-del="${sp.id}" aria-label="Xoá biểu đồ">×</button></div></div>`;
+    const body = document.createElement('div'); body.className = 'chb' + (asTable ? ' tbl' : ''); card.appendChild(body); wrap.appendChild(card);
+    if (!A.xs.length) { body.innerHTML = '<div class="empty">Không có dữ liệu</div>'; continue; }
+    if (asTable) { body.innerHTML = pivotHtml(A); body.querySelectorAll('td[data-x]').forEach(td => td.addEventListener('click', () => addFilter(sp.x, td.dataset.x))); continue; }
+    const cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', sp.title || sub); body.appendChild(cv);
+    const horiz = sp.type === 'hbar', line_ = sp.type === 'line', stack = sp.type === 'stack';
+    if (horiz) body.style.height = Math.max(200, A.xs.length * 26 + 60) + 'px';
+    const ds = A.series.map((s, si) => ({
+      label: A.fb ? s : 'VĐV', data: A.data[si],
+      backgroundColor: s === BLANK || s === OTHER ? mute : pal[si % pal.length], borderColor: line_ ? pal[si % pal.length] : bg,
+      borderWidth: line_ ? 2 : stack ? (horiz ? {right: 2} : {top: 2}) : 0, borderRadius: line_ || stack ? 0 : 4, borderSkipped: 'start',
+      pointRadius: line_ ? (A.xs.length > 40 ? 0 : 3) : 0, pointHoverRadius: 5, tension: 0, maxBarThickness: 48, categoryPercentage: 0.8, barPercentage: 0.9
+    }));
+    const ch = new Chart(cv, {
+      type: line_ ? 'line' : 'bar',
+      data: {labels: A.xs, datasets: ds},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, indexAxis: horiz ? 'y' : 'x',
+        interaction: {mode: line_ ? 'index' : 'nearest', intersect: !line_, axis: horiz ? 'y' : 'x'},
+        plugins: {
+          legend: {display: !!A.fb, position: 'top', align: 'start', labels: {color: ink, boxWidth: 12, boxHeight: 12, usePointStyle: true, pointStyle: 'rectRounded'}},
+          tooltip: {callbacks: {footer: items => { if (!A.fb || items.length < 1) return ''; const xi = items[0].dataIndex, t = A.data.reduce((s, d) => s + d[xi], 0); return `Tổng: ${t}`; }}}
+        },
+        scales: {
+          x: {stacked: stack, ticks: {color: mute, autoSkip: true, maxRotation: 45, maxTicksLimit: line_ ? 12 : undefined}, grid: {display: horiz, color: line}, border: {color: line}, beginAtZero: true},
+          y: {stacked: stack, ticks: {color: mute, precision: 0}, grid: {display: !horiz, color: line}, border: {display: false}, beginAtZero: true}
+        },
+        onClick: (e, els) => { if (!els.length) return; const x = A.xs[els[0].index]; if (x !== OTHER) setTimeout(() => addFilter(sp.x, x), 0); },
+        onHover: (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+      }
+    });
+    T.charts.set(sp.id, ch);
+  }
+  if (missing.length) $('stMsg').textContent = `File này không có cột cho: ${missing.join(', ')} (biểu đồ được ẩn).`;
+  fillBuilder();
+}
+function pivotHtml(A) {
+  const tot = A.xs.map((_, xi) => A.data.reduce((s, d) => s + d[xi], 0)), grand = tot.reduce((a, b) => a + b, 0);
+  const head = `<tr><th>${esc(A.fx.label)}</th>${A.fb ? A.series.map(s => `<th class="n">${esc(s)}</th>`).join('') : ''}<th class="n">Tổng</th><th class="n">%</th></tr>`;
+  const body = A.xs.map((x, xi) => `<tr><td data-x="${esc(x)}" style="cursor:${x === OTHER ? 'default' : 'pointer'}">${esc(x)}</td>${A.fb ? A.series.map((_, si) => `<td class="n">${A.data[si][xi] || ''}</td>`).join('') : ''}<td class="n"><b>${tot[xi]}</b></td><td class="n">${grand ? (tot[xi] * 100 / grand).toFixed(1) : 0}</td></tr>`).join('');
+  const foot = `<tr class="tot"><td>Tổng</td>${A.fb ? A.series.map((_, si) => `<td class="n">${A.data[si].reduce((a, b) => a + b, 0)}</td>`).join('') : ''}<td class="n">${grand}</td><td class="n">100</td></tr>`;
+  return `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
+}
+/* sheet giu so dang so (de cong, loc trong Excel), in dam dong tieu de/tong */
+function numSheet(aoa, boldRows) {
+  const ws = XLSX.utils.aoa_to_sheet(aoa), bold = new Set(boldRows), wch = [];
+  aoa.forEach((r, R) => r.forEach((v, C) => {
+    const a = XLSX.utils.encode_cell({r: R, c: C}); if (!ws[a]) return;
+    ws[a].s = {font: {name: 'Arial', sz: 10, bold: bold.has(R)}};
+    wch[C] = Math.min(50, Math.max(wch[C] || 6, String(v ?? '').length + 2));
+  }));
+  ws['!cols'] = wch.map(w => ({wch: w}));
+  return ws;
+}
+function pivotAoa(A) {
+  const tot = A.xs.map((_, xi) => A.data.reduce((s, d) => s + d[xi], 0)), grand = tot.reduce((a, b) => a + b, 0);
+  const aoa = [[A.fx.label, ...(A.fb ? A.series : []), 'Tổng', '%']];
+  A.xs.forEach((x, xi) => aoa.push([x, ...(A.fb ? A.series.map((_, si) => A.data[si][xi]) : []), tot[xi], grand ? +(tot[xi] * 100 / grand).toFixed(1) : 0]));
+  aoa.push(['Tổng', ...(A.fb ? A.series.map((_, si) => A.data[si].reduce((a, b) => a + b, 0)) : []), grand, 100]);
+  return aoa;
+}
+function addFilter(fid, val) { if (!T.filters.some(x => x.fid === fid && x.val === val)) { T.filters = T.filters.filter(x => x.fid !== fid); T.filters.push({fid, val}); renderStats(); } }
+function fillBuilder() {
+  const opts = T.fields.filter(f => f.distinct === undefined || f.distinct > 1 || f.role).map(f => `<option value="${esc(f.id)}">${esc(f.label)}${f.role && f.col && f.label !== f.col ? ` (${esc(f.col)})` : ''}</option>`).join('');
+  const x = $('bX').value, b = $('bBy').value;
+  $('bX').innerHTML = opts; $('bBy').innerHTML = '<option value="">— không chia —</option>' + opts;
+  if (fieldBy(x)) $('bX').value = x; if (b === '' || fieldBy(b)) $('bBy').value = b;
+}
+
+/* ---------- su kien ---------- */
+async function onStatFile(file) {
+  try {
+    $('stMsg').textContent = `Đang đọc ${file.name}…`; await tick();
+    const wb = await readFile(file);
+    T.slot = {wb, name: file.name, sheet: pickSheet(wb), hdr: 1};
+    $('sheetT').innerHTML = wb.SheetNames.map(s => `<option${s === T.slot.sheet ? ' selected' : ''}>${esc(s)}</option>`).join('');
+    $('dropT').classList.add('ok');
+    statParse(true);
+  } catch (e) { $('stMsg').textContent = 'Không đọc được file: ' + e.message; console.error(e); }
+}
+function statParse(auto) {
+  const S = T.slot, aoa = sheetAoa(S.wb, S.sheet);
+  if (auto) { S.hdr = detectHeader(aoa, headerVocab(curDB())); $('hdrT').value = S.hdr; }
+  const h = S.hdr - 1, header = (aoa[h] || []).map(v => isEmpty(v) ? '' : String(v).replace(/\s+/g, ' ').trim());
+  S.header = header; S.rows = [];
+  aoa.slice(h + 1).forEach((r, i) => { const v = (r || []).slice(0, header.length); if (filled(v) >= 2) S.rows.push({n: h + 2 + i, v}); });
+  $('nameT').textContent = `${S.name} · sheet "${S.sheet}", tiêu đề dòng ${S.hdr}, ${S.rows.length} dòng`;
+  T.filters = [];
+  statRebuild();
+  $('stMsg').textContent = `Đã đọc ${S.rows.length.toLocaleString('vi-VN')} VĐV, nhận ${T.fields.length} cột để thống kê.`;
+}
+function statRebuild() {
+  buildFields();
+  if (!T.specs) T.specs = loadLayout();
+  if (!T.specs || !T.specs.some(s => fieldBy(s.x))) T.specs = defaultSpecs();
+  renderStats();
+}
+$('fileT').addEventListener('change', e => e.target.files[0] && onStatFile(e.target.files[0]));
+{ const d = $('dropT');
+  d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+  d.addEventListener('dragleave', () => d.classList.remove('over'));
+  d.addEventListener('drop', e => { e.preventDefault(); d.classList.remove('over'); e.dataTransfer.files[0] && onStatFile(e.dataTransfer.files[0]); }); }
+$('sheetT').addEventListener('change', e => { if (T.slot) { T.slot.sheet = e.target.value; statParse(true); } });
+$('hdrT').addEventListener('change', e => { if (T.slot) { T.slot.hdr = Math.max(1, +e.target.value || 1); statParse(false); } });
+for (const id of ['ageCuts', 'ageAt']) $(id).addEventListener('change', () => { saveLayout(); T.slot && statRebuild(); });
+$('stChips').addEventListener('click', e => { const r = e.target.dataset.rm; if (r === undefined) return; T.filters = r === 'all' ? [] : T.filters.filter((_, i) => i !== +r); renderStats(); });
+$('stCharts').addEventListener('click', e => {
+  const del = e.target.dataset.del, v = e.target.dataset.view;
+  if (del) { T.specs = T.specs.filter(s => s.id !== del); saveLayout(); renderStats(); }
+  if (v) { T.view[v] = T.view[v] === 'table' ? '' : 'table'; renderStats(); }
+});
+$('bAdd').addEventListener('click', () => {
+  const x = $('bX').value, by = $('bBy').value === x ? '' : $('bBy').value; if (!x) return;
+  let type = $('bType').value; if (type === 'stack' && !by) type = 'bar';
+  const fx = fieldBy(x), fb = by ? fieldBy(by) : null;
+  T.specs.push({id: 's' + Math.random().toString(36).slice(2, 8), x, by, type, top: +$('bTop').value || 15, title: fx.label + (fb ? ' × ' + fb.label : '')});
+  saveLayout(); renderStats();
+  $('stCharts').lastElementChild?.scrollIntoView({behavior: 'smooth', block: 'center'});
+});
+$('stReset').addEventListener('click', () => { T.specs = defaultSpecs(); T.view = {}; saveLayout(); renderStats(); });
+$('stXlsx').addEventListener('click', e => {
+  if (!T.slot) return;
+  const wb = XLSX.utils.book_new(), idx = activeRows(), names = new Set();
+  const info = [['Mục', 'Giá trị'], ['File', T.slot.name], ['Số VĐV', idx.length], ['Bộ lọc', T.filters.map(x => `${fieldBy(x.fid)?.label}: ${x.val}`).join('; ') || '(không)']];
+  [...$('stKpi').querySelectorAll('.stat')].forEach(s => info.push([s.querySelector('span').textContent, s.querySelector('b').textContent]));
+  XLSX.utils.book_append_sheet(wb, numSheet(info, [0]), 'Tong quan');
+  for (const sp of T.specs) {
+    if (!fieldBy(sp.x) || (sp.by && !fieldBy(sp.by))) continue;
+    const aoa = pivotAoa(aggregate({...sp, withBlank: true}, idx));
+    let nm = noAcc(sp.title || sp.x).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28).trim() || 'Bieu do', k = nm, i = 2;
+    while (names.has(k)) k = nm.slice(0, 26) + ' ' + i++; names.add(k);
+    XLSX.utils.book_append_sheet(wb, numSheet(aoa, [0, aoa.length - 1]), k);
+  }
+  const d = new Date();
+  save(wb, `Thong_ke_${T.slot.name.replace(/\.[^.]+$/, '')}_${pad(d.getDate())}${pad(d.getMonth() + 1)}.xlsx`, e.currentTarget, 'stDlMsg');
+});
+$('tabBtnStat').addEventListener('click', () => { if (T.slot) requestAnimationFrame(renderStats); });
 
 /* ---------- du lieu mau ---------- */
 $('demo').addEventListener('click', () => {
